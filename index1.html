@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Advanced GardenerAI</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #e8f5e9;
+  margin: 0; padding: 0;
+}
+header {
+  background: #2e7d32;
+  color: white;
+  padding: 15px;
+  text-align: center;
+}
+main {
+  max-width: 600px;
+  margin: auto;
+  background: white;
+  padding: 20px;
+  margin-top: 20px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.2);
+}
+label { display: block; margin-top: 10px; font-weight: bold; }
+input, select, button {
+  width: 100%; padding: 10px; margin-top: 5px;
+  border-radius: 5px; border: 1px solid #ccc;
+}
+button {
+  background: #2e7d32; color: white; border: none;
+  margin-top: 15px; cursor: pointer; font-size: 16px;
+}
+button:hover { background: #1b5e20; }
+.result {
+  margin-top: 20px;
+  background: #f1f8e9;
+  padding: 15px;
+  border-radius: 5px;
+}
+.error { color: red; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌱 Advanced GardenerAI</h1>
+  <p>Your smart plant care assistant</p>
+</header>
+
+<main>
+  <label for="plant">Enter plant name or problem:</label>
+  <input type="text" id="plant" placeholder="e.g., Tomato, Yellow leaves">
+
+  <label for="condition">Select plant condition:</label>
+  <select id="condition">
+    <option value="">Select condition</option>
+    <option value="dry soil">Dry Soil</option>
+    <option value="yellow leaves">Yellow Leaves</option>
+    <option value="pests">Pests</option>
+    <option value="fungus">Fungus</option>
+  </select>
+
+  <button onclick="askGardener()">Get Advice</button>
+
+  <div class="result" id="result"></div>
+</main>
+
+<script>
+// ======== CONFIG ========
+const API_KEY = "YOUR_PERENUAL_API_KEY"; // Replace with real API key
+const API_URL = "https://perenual.com/api/v2/species-list";
+
+// ======== FALLBACK LOCAL RULES ========
+function getOfflineAdvice(plant, condition) {
+  const rules = {
+    "tomato": {
+      "dry soil": "Water deeply 2-3 times a week; mulch to retain moisture.",
+      "yellow leaves": "Check for nitrogen deficiency; add balanced fertilizer.",
+      "pests": "Use neem oil spray weekly until pests disappear.",
+      "fungus": "Apply copper fungicide and improve air circulation."
+    },
+    "spinach": {
+      "dry soil": "Keep soil consistently moist; water early morning.",
+      "yellow leaves": "Likely nutrient deficiency; add compost.",
+      "pests": "Remove infested leaves and use organic insecticidal soap.",
+      "fungus": "Avoid overhead watering; space plants for airflow."
+    }
+  };
+  let plantKey = plant.toLowerCase();
+  if (rules[plantKey] && condition) return rules[plantKey][condition] || "No specific offline advice available.";
+  return "No offline advice available for this plant.";
+}
+
+// ======== MAIN FUNCTION ========
+async function askGardener() {
+  const plant = document.getElementById("plant").value.trim();
+  const condition = document.getElementById("condition").value;
+  const resultDiv = document.getElementById("result");
+
+  if (!plant) {
+    resultDiv.innerHTML = "<p class='error'>Please enter a plant name or problem.</p>";
+    return;
+  }
+
+  resultDiv.innerHTML = "Fetching accurate advice...";
+
+  try {
+    // 1. Search plant in Perenual API
+    const searchRes = await fetch(`${API_URL}?key=${API_KEY}&q=${encodeURIComponent(plant)}`);
+    const searchData = await searchRes.json();
+
+    if (searchData.data && searchData.data.length > 0) {
+      const plantInfo = searchData.data[0];
+      const detailsRes = await fetch(`https://perenual.com/api/v2/species/details/${plantInfo.id}?key=${API_KEY}`);
+      const details = await detailsRes.json();
+
+      let advice = `<h3>${details.common_name || plant}</h3>`;
+      advice += `<p><b>Scientific name:</b> ${details.scientific_name || "N/A"}</p>`;
+      advice += `<p><b>Watering:</b> ${details.watering || "N/A"}</p>`;
+      advice += `<p><b>Sunlight:</b> ${details.sunlight || "N/A"}</p>`;
+      if (condition) {
+        advice += `<p><b>Condition advice:</b> ${getOfflineAdvice(plant, condition)}</p>`;
+      }
+      resultDiv.innerHTML = advice + `<p><small>Data source: Perenual API</small></p>`;
+    } else {
+      // Fallback to offline advice
+      resultDiv.innerHTML = `<p><b>Offline advice:</b> ${getOfflineAdvice(plant, condition)}</p>`;
+    }
+
+  } catch (err) {
+    console.error(err);
+    resultDiv.innerHTML = `<p class='error'>Error fetching online data. Showing offline advice:</p>
+                           <p>${getOfflineAdvice(plant, condition)}</p>`;
+  }
+}
+</script>
+
+</body>
+</html>
